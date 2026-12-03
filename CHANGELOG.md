@@ -1,5 +1,15 @@
 # Changelog
 
+## 0.5.6
+
+- An edited row no longer jumps away while you work on it. Changing a date
+  used to re-sort the table as soon as the save finished, so the next cell
+  clicked belonged to another row. The row now stays where it is until the
+  mouse leaves the table (in vim mode: until the cursor moves to another
+  row), a column header is clicked, or the page is reloaded; then it moves
+  to its sorted position. Saves and changes from other users keep it in
+  place meanwhile. Editing another row lets the first one move.
+
 ## 0.5.5
 
 - Copy and paste a single cell: hover over a cell and press `Ctrl+C`, then

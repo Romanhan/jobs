@@ -4,7 +4,7 @@ A soft neumorphic (soft UI) job management app — replaces Excel spreadsheets w
 
 ![App Screenshot](screenshot-3.png)
 
-**Current version: 0.5.5** — see the [release notes](CHANGELOG.md).
+**Current version: 0.5.6** — see the [release notes](CHANGELOG.md).
 
 ## Features
 
@@ -17,6 +17,7 @@ A soft neumorphic (soft UI) job management app — replaces Excel spreadsheets w
 - **Text formatting** — bold (`**`), important (`!!`), strikethrough (`~~`)
 - **Cell copy & paste** — hover a cell and press `Ctrl+C`, hover another and press `Ctrl+V`; works for text, dates and checkboxes, and takes text copied from Excel or e-mail
 - **Undo, duplicate row, sorting, column resize and font size**
+- **Stable rows while editing** — an edited row stays in place until the mouse leaves the table (in vim mode: until the cursor leaves the row), then moves to its sorted position
 - **Light & dark theme** with a soft neumorphic look
 - **Interface languages** — Estonian, English and Russian, switched from the menu
 - **Vim keys (optional)** — Menu → "Vim keys" turns on a keyboard-driven mode with a cell cursor, an nvim-style statusline and a `,` leader menu; off by default and per browser
