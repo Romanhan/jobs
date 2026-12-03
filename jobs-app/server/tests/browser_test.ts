@@ -23,6 +23,7 @@ const cases = [
   ["add form rejects blank work number and invalid dates", scenarios.validateAddForm],
   ["duplicate a row with Ctrl+D", scenarios.duplicateRow],
   ["mixed-format date sorting, blanks last, deletion after sorting", scenarios.sorting],
+  ["edited row keeps its place until the pointer leaves the table", scenarios.heldRowOrder],
   ["combined filters and exact status counters", extended.filtersAndCounters],
   ["calendar navigation, leap day, today and cancel", extended.calendarControls],
   ["keyboard editing, formatting, multiline text and cancel", extended.keyboardAndCancel],

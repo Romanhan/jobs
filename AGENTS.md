@@ -63,6 +63,7 @@ Single-page HTML work management app with soft neumorphic (soft UI) design.
 - **Add new work** — Click "+ Lisa uus" button (modal form)
 - **Edit inline** — Click any cell to edit; floating editor for text/date cells
 - **Relative dates** — In a date cell or a date field of the add form, `t` + Enter is today, `t5` / `t+5` five days later, `t-5` five days earlier (`expandRelativeDate()` in `utils.js`; the Russian-layout `е` on the T key works too). In vim mode `t` writes today at once and digits / `-` / `+` typed within 1 s move it live (`t5`, `t-12`, also `5t`), as one undo step
+- **Edited row holds its place** — After a cell edit, paste, checkbox toggle or vim `t`, the row stays where it is instead of jumping to its new sorted position (`holdRow()` / `releaseRow()` in `data.js`). It takes its sorted place when the pointer leaves the table, in vim mode when the cursor moves to another row, on a header sort, or on reload; saves and polls from other users keep it in place meanwhile. Only one row is held; editing another row moves the hold
 - **Mark started** — Check "Alustatud" → auto-fills start date
 - **Mark done** — Check "Valmis" → auto-fills completion date, dims row
 - **Show completed** — Toggle "Lõppenud" checkbox

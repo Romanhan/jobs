@@ -36,8 +36,30 @@ try {
     }
 } catch {}
 
+// The row the user just edited keeps its place in the list until they leave
+// it; otherwise a changed date re-sorted the row away before its next cell
+// could be edited. Only one row is held: editing another row moves the hold.
+let heldRow = null;
+
 function applySorting() {
     reorderJobs(sortColumn, sortDirection, false);
+}
+
+export function holdRow(index) {
+    const job = jobs[index];
+    heldRow = job ? { id: job._id, index } : null;
+}
+
+export function getHeldRowId() {
+    return heldRow?.id ?? null;
+}
+
+// Lets the held row take its sorted place. True when the order may have changed.
+export function releaseRow() {
+    if (!heldRow) return false;
+    heldRow = null;
+    applySorting();
+    return true;
 }
 
 const clone = value => JSON.parse(JSON.stringify(value));
@@ -99,6 +121,7 @@ function applyChangesAfterSnapshot(serverJobs, sentSnapshot, currentJobs) {
 }
 
 export function setSortingState(col, dir) {
+    heldRow = null;
     sortColumn = col;
     sortDirection = dir;
     try {
@@ -223,6 +246,7 @@ export async function loadData() {
         }
         const count = convertSaabunudDates(jobs);
         if (count > 0 || pendingSnapshot) await autoSave();
+        heldRow = null;
         applySorting();
         return { status: 'loaded', count: jobs.length, jobs };
     } catch (e) {
@@ -673,6 +697,15 @@ export function reorderJobs(column, direction, shouldSave = false) {
         return 0;
     });
 
+    if (heldRow) {
+        const from = jobs.findIndex(job => job._id === heldRow.id);
+        if (from === -1) heldRow = null;
+        else {
+            const [job] = jobs.splice(from, 1);
+            jobs.splice(Math.min(heldRow.index, jobs.length), 0, job);
+        }
+    }
+
     if (shouldSave) autoSave();
 }
 
@@ -694,6 +727,8 @@ export function deleteJob(index) {
         return;
     }
     pushUndo();
+    if (heldRow && jobs[index]?._id === heldRow.id) heldRow = null;
+    else if (heldRow && index < heldRow.index) heldRow.index--;
     jobs.splice(index, 1);
     autoSave();
 }
