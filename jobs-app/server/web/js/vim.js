@@ -5,7 +5,7 @@
 //
 // Every key lives in KEYMAP (normal mode) or LEADER (after ","). Key handling,
 // the "?" help and the which-key popup are all built from these two tables.
-import { getJobs, undo, redo, duplicateJob, pushUndo, autoSave } from './data.js';
+import { getJobs, undo, redo, duplicateJob, pushUndo, autoSave, holdRow } from './data.js';
 import { renderTable, rowGutterWidth, renderTableBody, updateStats, showStatus, sortBy } from './ui.js';
 import { editCell, toggleField, deleteRow, openModal, getEditingCell, copyCell, pasteCell, getCellRegister } from './events.js';
 import { DATE_COLS } from './config.js';
@@ -419,6 +419,7 @@ function writeDateEntry() {
     if (!job) return endDateEntry();
     const display = dayFromToday(dateEntry.typed ? parseInt(dateEntry.typed, 10) || 0 : dateEntry.base);
     job[dateEntry.col] = DATE_COLS.includes(dateEntry.col) ? parseDate(display) : display;
+    holdRow(getJobs().indexOf(job));
     autoSave();
     renderTableBody();
     updateStats();

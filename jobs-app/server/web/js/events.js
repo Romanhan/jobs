@@ -1,7 +1,7 @@
 import { COLUMNS, DATE_COLS, CHECKBOX_COLS, FORM_FIELDS } from './config.js';
 import { APP_VERSION, APP_NAME, APP_AUTHOR } from './version.js';
 import { formatDate, parseDate, isValidDate, autoGrowTextarea, wrapSelection, shortcutKey, expandRelativeDate } from './utils.js';
-import { getJobs, autoSave as doAutoSave, addJob as doAddJob, deleteJob as doDeleteJob, duplicateJob as doDuplicateJob, getColumnWidths, saveColumnWidths, loadFromFile as doLoadFromFile, saveCSV as doSaveCSV, pushUndo, undo } from './data.js';
+import { getJobs, autoSave as doAutoSave, addJob as doAddJob, deleteJob as doDeleteJob, duplicateJob as doDuplicateJob, getColumnWidths, saveColumnWidths, loadFromFile as doLoadFromFile, saveCSV as doSaveCSV, pushUndo, undo, holdRow, getHeldRowId, releaseRow } from './data.js';
 import { renderTableBody, updateStats, showStatus, filterTable, renderForm, renderTable, renderRowColorsMenuItem } from './ui.js';
 import { t, setLanguage } from './i18n.js';
 import { openDateCalendarDirect, closeCalendarPopup, positionCalendarPopup, selectDateCalendarDirect, setOnDateSelectedInEdit, setEditingCellState } from './calendar.js';
@@ -37,7 +37,8 @@ setOnDateSelectedInEdit((textarea, dateStr) => {
     pushUndo();
     const jobsArr = getJobs();
     jobsArr[cell.index][cell.col] = DATE_COLS.includes(cell.col) ? parseDate(dateStr) : dateStr;
-    
+    holdRow(cell.index);
+
     finishEditing();
     
     doAutoSave(jobsArr);
@@ -227,6 +228,7 @@ export function saveEdited(input, index, col) {
     }
     const jobsArr = getJobs();
     jobsArr[index][col] = value;
+    holdRow(index);
 
     finishEditing();
     doAutoSave(jobsArr);
@@ -316,6 +318,7 @@ export function pasteCell(td, clip = cellRegister) {
     if ((cell.job[cell.col] ?? '') !== value) {
         pushUndo();
         cell.job[cell.col] = value;
+        holdRow(cell.index);
         doAutoSave(getJobs());
         renderTableBody();
         updateStats();
@@ -399,6 +402,9 @@ export function finishEditing() {
     }
     editingCell = null;
     setEditingCellState(null, null);
+    // The editor or calendar may have been closed with the pointer already
+    // outside the table; no mouseleave follows then.
+    setTimeout(releaseRowIfLeft, 0);
     // Vim mode returns to the cell, unless focus already moved somewhere else.
     if (isVimEnabled() && td?.isConnected && document.activeElement === document.body) {
         td.focus({ preventScroll: true });
@@ -497,6 +503,7 @@ export function toggleField(index, col, value) {
     if (col === 'Valmis') jobsArr[index]['Valmis kpv'] = value ? today : '';
     if (col === 'Alustatud') jobsArr[index]['Alustamise kpv'] = value ? today : '';
     jobsArr[index][col] = value;
+    holdRow(index);
     doAutoSave(jobsArr);
     renderTableBody();
     updateStats();
@@ -704,10 +711,48 @@ export function handleKeydown(e) {
     }
 }
 
+// ---- Held row ----------------------------------------------------------------
+// An edited row keeps its place (see holdRow in data.js) while the user works
+// on it. With the mouse it is released once the pointer leaves the table, so
+// rows never shift under the pointer; in vim mode once the cursor moves to
+// another row.
+let lastPointer = null;
+
+function releaseHeldRow() {
+    if (editingCell || !releaseRow()) return;
+    renderTableBody();
+    updateStats();
+}
+
+function releaseRowIfLeft() {
+    if (!getHeldRowId() || editingCell || isVimEnabled() || !lastPointer) return;
+    const under = document.elementFromPoint(lastPointer.x, lastPointer.y);
+    if (!under?.closest('.table-wrap')) releaseHeldRow();
+}
+
+function attachHeldRowListeners(tbody) {
+    const tableWrap = document.querySelector('.table-wrap');
+    document.addEventListener('mousemove', e => { lastPointer = { x: e.clientX, y: e.clientY }; }, { passive: true });
+    tableWrap?.addEventListener('mouseleave', e => {
+        lastPointer = { x: e.clientX, y: e.clientY };
+        if (!isVimEnabled()) releaseHeldRow();
+    });
+    tbody.addEventListener('focusin', e => {
+        const heldId = getHeldRowId();
+        if (!heldId || !isVimEnabled()) return;
+        const row = e.target.closest('tr[data-index]');
+        if (!row || getJobs()[parseInt(row.dataset.index, 10)]?._id === heldId) return;
+        // After the vim cursor has recorded its new cell, which a re-render
+        // inside this focus event would detach.
+        setTimeout(releaseHeldRow, 0);
+    });
+}
+
 export function attachEventListeners() {
-    
+
     const tbody = document.getElementById('table-body');
     const addForm = document.getElementById('add-form');
+    attachHeldRowListeners(tbody);
     tbody.addEventListener('click', function(e) {
         const btn = e.target.closest('.btn-delete');
         if (btn) {

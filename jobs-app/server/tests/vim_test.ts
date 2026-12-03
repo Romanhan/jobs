@@ -788,3 +788,25 @@ Deno.test('vim: leader menu with which-key, menu and popup keys, delete confirm,
     await press(b, '?');
   } finally { await b.close(); await f.close(); }
 });
+
+Deno.test('vim: an edited row keeps its place until the cursor leaves it', async () => {
+  const f = await fixture([job('a', { [NEED]: '2020-01-01' }), job('b', { [NEED]: '2020-02-01' }), job('c', { [NEED]: '2020-03-01' })]);
+  const b = await browser();
+  try {
+    await b.beforeLoad(vimOn);
+    await b.open(f.url);
+    await until(async () => await mode(b) === 'NORMAL');
+    equal(await order(b), ['A', 'B', 'C']);
+    await b.evaluate(`document.querySelector('#table-body tr td[data-col="${NEED}"]').focus()`);
+    // Today sorts after the 2020 dates, but the row stays while the cursor is on it.
+    await press(b, 't');
+    await until(async () => (await byId(f, 'a'))[NEED] !== '2020-01-01');
+    await until(async () => !await b.evaluate(`(async () => (await import('/js/data.js')).hasUnsavedChanges())()`));
+    equal(await order(b), ['A', 'B', 'C']);
+    equal(await at(b), { row: 'A', col: NEED });
+    // Leaving the row sorts the table; the cursor stays on the row it moved to.
+    await press(b, 'j');
+    await until(async () => (await order(b)).join() === 'B,C,A');
+    equal(await at(b), { row: 'B', col: NEED });
+  } finally { await b.close(); await f.close(); }
+});

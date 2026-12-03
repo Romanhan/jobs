@@ -402,3 +402,43 @@ export async function duplicateRow() {
     document.dispatchEvent(new KeyboardEvent('keydown', { key: 'd', ctrlKey: true, bubbles: true }));
     equal((await saved()).length, 2);
 }
+
+export async function heldRowOrder() {
+    const column = testData.DEFAULT_SORT_COLUMN;
+    testData.setSortingState(column, 'asc');
+    testData.setJobs([
+        { _id: 'a', 'Töö Nr': 'A', [column]: '2026-01-01' },
+        { _id: 'b', 'Töö Nr': 'B', [column]: '2026-02-01' },
+        { _id: 'c', 'Töö Nr': 'C', [column]: '2026-03-01' },
+    ]);
+    testData.autoSave();
+    await saved();
+    testUI.renderTableBody();
+    const order = () => [...document.querySelectorAll('#table-body tr td[data-col="Töö Nr"]')].map(td => td.textContent);
+    equal(order(), ['A', 'B', 'C']);
+
+    // A new date that sorts last leaves the row where it was while it is worked on.
+    document.querySelector(`#table-body tr[data-index="0"] td[data-col="${column}"]`).click();
+    const editor = document.querySelector('.floating-editor input, .floating-editor textarea');
+    editor.value = '31.12.2026';
+    editor.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true }));
+    equal((await saved()).find(j => j._id === 'a')[column], '2026-12-31');
+    equal(order(), ['A', 'B', 'C']);
+
+    // A change arriving from another user keeps it in place too.
+    await remoteEdit(rows => rows.map(j => j._id === 'c' ? { ...j, 'Täitmise koht': 'TOS' } : j));
+    await testData.pollChanges('held-row-test');
+    testUI.renderTableBody();
+    equal(order(), ['A', 'B', 'C']);
+
+    // Leaving the table sorts it.
+    document.querySelector('.table-wrap').dispatchEvent(new MouseEvent('mouseleave', { clientX: 0, clientY: 0 }));
+    equal(order(), ['B', 'C', 'A']);
+
+    // A header click sorts at once.
+    testEvents.toggleField(testData.getJobs().findIndex(j => j._id === 'b'), 'Alustatud', true);
+    testData.getJobs().find(j => j._id === 'b')[column] = '2027-01-01';
+    testUI.sortBy('Töö Nr');
+    testUI.sortBy(column);
+    equal(order(), ['C', 'A', 'B']);
+}
